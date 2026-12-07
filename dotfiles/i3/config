@@ -14,9 +14,12 @@ set $mod Mod3
 # keyboard-setup aplica o Caps Lock em TODOS os teclados; input-watch reaplica (e o touch do Dell)
 # quando o X perde a config (dispositivo reconectado, depois de update...). Ver dotfiles/bin/input-watch
 exec_always --no-startup-id ~/.local/bin/input-watch
+# clip-keeper: o texto copiado sobrevive ao fechar a janela de origem (ex.: quickterm). Ver dotfiles/bin/clip-keeper
+exec_always --no-startup-id ~/.local/bin/clip-keeper
 
-# Terminal rápido: Win+Enter abre flutuando no centro, por cima de tudo; Esc fecha
-bindsym Mod4+Return exec --no-startup-id ghostty --class=dev.quickterm --gtk-single-instance=false --confirm-close-surface=false --keybind=escape=close_surface
+# Terminal rápido: Win+Enter abre flutuando no centro, por cima de tudo; Esc fecha.
+# Selecionar com o mouse já copia para o clipboard (Ctrl+V); o clip-keeper mantém o texto depois de fechar
+bindsym Mod4+Return exec --no-startup-id ghostty --class=dev.quickterm --gtk-single-instance=false --copy-on-select=clipboard --confirm-close-surface=false --keybind=escape=close_surface
 for_window [class="^dev\.quickterm$"] floating enable, resize set 60 ppt 60 ppt, move position center, sticky enable, focus
 
 # Font for window titles. Will also be used by the bar unless a different font

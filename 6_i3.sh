@@ -24,8 +24,11 @@ mkdir -p "$HOME/.config/i3/config.d" "$HOME/.local/bin"
 cp -v "$REPO/dotfiles/i3/config" "$HOME/.config/i3/config"
 install -v -m 755 "$REPO/dotfiles/bin/wallpaper" "$HOME/.local/bin/wallpaper"
 for f in keyboard-setup input-watch clip-keeper; do install -v -m 755 "$REPO/dotfiles/bin/$f" "$HOME/.local/bin/$f"; done
-# selwatch: avisa o clip-keeper na hora em que o dono do clipboard muda/fecha (XFixes)
-gcc -O2 -o "$HOME/.local/bin/selwatch" "$REPO/dotfiles/bin/selwatch.c" -lX11 -lXfixes
+# clip-keeperd: gerenciador do clipboard que o clip-keeper sobe (ver dotfiles/bin/clip-keeperd.c).
+# Compila num temporário e troca com mv: o binário em uso não pode ser sobrescrito ("Text file busy").
+gcc -O2 -o "$HOME/.local/bin/clip-keeperd.new" "$REPO/dotfiles/bin/clip-keeperd.c" -lX11 -lXfixes \
+  && mv -f "$HOME/.local/bin/clip-keeperd.new" "$HOME/.local/bin/clip-keeperd"
+rm -f "$HOME/.local/bin/selwatch"  # substituído pelo clip-keeperd
 
 i3 -C -c "$HOME/.config/i3/config"
 # restart (não reload) para rodar os exec_always (Caps Lock, wallpaper); mantém as janelas

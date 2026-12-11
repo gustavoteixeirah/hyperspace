@@ -1,50 +1,23 @@
 #!/usr/bin/env bash
-# Guardião do clipboard (iniciado pelo i3).
-# No X11 o texto copiado fica no programa que copiou: se você copia no quickterm (Win+Enter)
-# e fecha a janela, o texto some. Este script guarda o último texto de cada seleção na memória e,
-# quando a seleção fica sem dono, assume ela com esse texto (via xclip). Cuida das duas:
-#   clipboard -> Ctrl+C / Ctrl+Shift+C, colado com Ctrl+V
-#   primary   -> texto selecionado com o mouse, colado com o clique do meio / Shift+Insert
-# Só texto: imagem copiada continua dependendo do programa de origem ficar aberto.
-# Não grava nada em disco. Usa o selwatch (dotfiles/bin/selwatch.c) para reagir por evento.
+# Guardião do clipboard (iniciado pelo i3, exec_always). O trabalho é do clip-keeperd (fonte e explicação em
+# dotfiles/bin/clip-keeperd.c, compilado pelo 6_i3.sh): ele assume tudo o que você copia, em todos os
+# formatos e em qualquer tamanho, para colar nunca travar nem sumir quando o programa de origem engasga ou fecha.
+# Este script só sobe uma instância nova e encerra as antigas depois que ela já pegou o que está copiado
+# (assim reiniciar o i3 não perde o clipboard).
+# CLIP_KEEPER_DEBUG=1 -> log (formatos e tamanhos, nunca o conteúdo) em $XDG_RUNTIME_DIR/clip-keeper.log
 set -u
-# CLIP_KEEPER_DEBUG=1 -> log (sem o conteúdo) em $XDG_RUNTIME_DIR/clip-keeper.log
-log() { [ -n "${CLIP_KEEPER_DEBUG:-}" ] && echo "$(date +%T.%N | cut -c1-12) $*" >>"${XDG_RUNTIME_DIR:-/tmp}/clip-keeper.log"; return 0; }
+old=$(pgrep -x clip-keeperd)
 
-# instância única: encerra as anteriores (e os xclip filhos delas)
+# versão antiga, em bash + selwatch (até 2026-12-11)
 for p in $(pgrep -f '^bash .*/clip-keeper$'); do
   [ "$p" = "$$" ] && continue
-  pkill -P "$p" 2>/dev/null; kill -9 "$p" 2>/dev/null
+  pkill -P "$p" -x selwatch 2>/dev/null; kill "$p" 2>/dev/null
 done
 
-has_text() { grep -qE '^(UTF8_STRING|STRING|TEXT|text/plain)'; }
+log=/dev/null
+[ -n "${CLIP_KEEPER_DEBUG:-}" ] && log="${XDG_RUNTIME_DIR:-/tmp}/clip-keeper.log"
+setsid -f "$HOME/.local/bin/clip-keeperd" >>"$log" 2>&1 </dev/null
 
-declare -A saved=()
-check() { # $1 = clipboard | primary
-  local sel=$1 targets cur
-  # timeout: se o dono não responde, o xclip -o espera para sempre e o laço congela
-  if targets=$(timeout 1 xclip -o -selection "$sel" -t TARGETS 2>/dev/null); then
-    # a seleção tem dono: guarda o texto se mudou (o "x" preserva quebras de linha no fim)
-    printf '%s\n' "$targets" | has_text || return
-    cur=$(timeout 1 xclip -o -selection "$sel" 2>/dev/null; echo x) || return
-    cur=${cur%x}
-    [ -n "$cur" ] && [ "$cur" != "${saved[$sel]-}" ] && { saved[$sel]=$cur; log "$sel: guardou ${#cur} chars"; }
-  elif [ $? -ne 124 ] && [ -n "${saved[$sel]+x}" ]; then # 124 = timeout: tem dono, só não respondeu
-    # o dono fechou: o xclip vira o dono, com o último texto (fica em segundo plano até alguém copiar outra coisa)
-    log "$sel: sem dono -> restaurando ${#saved[$sel]} chars"
-    printf '%s' "${saved[$sel]}" | xclip -selection "$sel" -i 2>/dev/null
-  fi
-}
-
-check clipboard
-check primary
-if command -v selwatch >/dev/null || [ -x "$HOME/.local/bin/selwatch" ]; then
-  # por evento: o selwatch avisa na hora em que o dono de uma seleção muda ou fecha
-  while read -r sel; do check "$sel"; done < <(PATH="$HOME/.local/bin:$PATH" selwatch)
-else
-  # sem o selwatch compilado: polling (reage em até ~0,3 s)
-  while sleep 0.3; do
-    check clipboard
-    check primary
-  done
-fi
+# a nova instância busca o clipboard na antiga e assume; só então a antiga sai
+if [ -n "$old" ]; then sleep 5; kill $old 2>/dev/null; fi
+exit 0

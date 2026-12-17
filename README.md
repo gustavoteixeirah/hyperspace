@@ -126,5 +126,3 @@ bash ~/code/hyperspace/8_polybar.sh   # rode depois do 6_i3.sh
 Barra flutuante (Catppuccin), igual nos dois monitores: CPU/temp, RAM livre, GPU NVIDIA, disco, rede + ping,
 dólar em R$, tempo em Santo Ângelo/RS e updates do pacman/AUR. Clique num módulo = notificação (dunst) com legenda e detalhes.
 Detalhes: [docs/polybar.md](docs/polybar.md).
-
-https://gist.github.com/gustavoteixeirah/c359d95cc72f7788c02f40b545bd5b7e
